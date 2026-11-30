@@ -49,10 +49,8 @@ TWO_AND_A_HALF = 5 / 2
 NaN = np.nan
 
 default_random_seed = (
-    44
-    if "CI" in os.environ
-    and os.getenv("GITHUB_EVENT_NAME")
-    != "schedule"  # https://en.wikipedia.org/wiki/44_(number)
+    44 # https://en.wikipedia.org/wiki/44_(number)
+    if "CI" in os.environ and os.getenv("GITHUB_EVENT_NAME") != "schedule"  
     else time.time_ns()
 )
 
