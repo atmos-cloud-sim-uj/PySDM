@@ -8,6 +8,7 @@ from PySDM.physics import si
 from PySDM_examples.featured.Arabas_et_al_2025.commons import FREEZING_CONSTANTS
 from PySDM.environments import Box
 from PySDM.dynamics import Freezing
+from PySDM.initialisation.spectra import Lognormal
 
 
 def run_simulation(particulator, T0, T_end, cooling_rate):
@@ -124,6 +125,7 @@ def make_particulator_case(
         requested_attributes=(
             "radius",
             "multiplicity",
+            *(() if singular else ("temperature of last freezing",)),
         ),
     )
 
@@ -166,49 +168,85 @@ def make_freezing_frame(
     particulator,
     area,
     temperature,
-    joint_pdf,
     T0,
     cooling_rate,
     singular,
+    *,
+    freezing_inp_dry_radius=10 * si.um,
+    inp_surface_sigma=2.5,
 ):
-    T_homogeneous = 235 * si.K
-    dt = particulator.dt
+    # Obliczamy rozkład raz, przy tworzeniu funkcji animującej.
+    A, T = np.meshgrid(area, temperature)
 
-    signed_mass = particulator.attributes["signed water mass"].to_ndarray()
-
-    event_temperatures = np.full_like(
-        signed_mass,
-        np.nan,
-        dtype=float,
+    freezing_pdf = particulator.formulae.freezing_temperature_spectrum.pdf(
+        T=T,
+        A_insol=A,
     )
 
-    frozen_before = signed_mass < 0
+    surface_median = particulator.formulae.trivia.sphere_surface(
+        diameter=2 * freezing_inp_dry_radius
+    )
+    surface_spectrum = Lognormal(
+        norm_factor=1,
+        m_mode=surface_median,
+        s_geom=inp_surface_sigma,
+    )
+    joint_pdf = freezing_pdf * surface_spectrum.pdf(A)
+
+    T_homogeneous = 235 * si.K
+    dt = particulator.dt
     current_step = 0
     T_now = T0
 
-    A_sd = particulator.attributes["immersed surface area"].to_ndarray()
+    signed_mass = particulator.attributes["signed water mass"].to_ndarray()
 
-    T_freeze_sd = None
+    A_sd = particulator.attributes["immersed surface area"].to_ndarray()
 
     if singular:
         T_freeze_sd = particulator.attributes["freezing temperature"].to_ndarray()
-
+        last_freezing_temperature = None
         valid = (A_sd > 0) & (T_freeze_sd > T_homogeneous)
-
     else:
+        T_freeze_sd = None
+        last_freezing_temperature = particulator.attributes[
+            "temperature of last freezing"
+        ].to_ndarray()
         valid = A_sd > 0
 
     frozen = (signed_mass < 0) & valid
-    unfrozen = valid & ~frozen
+    unfrozen = (signed_mass >= 0) & valid
 
-    def plot_func(i, ax=None):
-        nonlocal current_step, T_now, T_homogeneous
-        nonlocal signed_mass, A_sd, valid, frozen, unfrozen, T_freeze_sd
+    history = []
+
+    def save_state():
+        history.append(
+            {
+                "step": current_step,
+                "temperature": T_now,
+                "frozen": frozen.copy(),
+                "last_freezing_temperature": (
+                    None if singular else last_freezing_temperature.copy()
+                ),
+                "freezing_temperature": (T_freeze_sd.copy() if singular else None),
+                "immersed_surface_area": A_sd.copy(),
+                "multiplicity": particulator.attributes["multiplicity"]
+                .to_ndarray()
+                .copy(),
+            }
+        )
+
+    save_state()
+
+    def plot_func(i, subplot_spec=None, panel_title=None):
+        nonlocal current_step, T_now
+        nonlocal signed_mass, A_sd, T_freeze_sd
+        nonlocal last_freezing_temperature, valid, frozen, unfrozen
+
         while current_step < i:
-
             T_now = T0 - (current_step + 1) * dt * cooling_rate
             update_thermo(particulator.environment, T=T_now)
             particulator.advance(1)
+
             signed_mass = particulator.attributes["signed water mass"].to_ndarray()
 
             A_sd = particulator.attributes["immersed surface area"].to_ndarray()
@@ -217,33 +255,48 @@ def make_freezing_frame(
                 T_freeze_sd = particulator.attributes[
                     "freezing temperature"
                 ].to_ndarray()
-
                 valid = (A_sd > 0) & (T_freeze_sd > T_homogeneous)
-
             else:
+                last_freezing_temperature = particulator.attributes[
+                    "temperature of last freezing"
+                ].to_ndarray()
                 valid = A_sd > 0
-            frozen = (signed_mass < 0) & valid
-            unfrozen = valid & ~frozen
-            if not singular:
-                just_frozen = frozen & ~frozen_before
-                event_temperatures[just_frozen] = T_now
 
-            frozen_before[:] = frozen
+            frozen = (signed_mass < 0) & valid
+            unfrozen = (signed_mass >= 0) & valid
+
             current_step += 1
+            save_state()
 
         if singular:
             y_unfrozen = T_freeze_sd[unfrozen] / si.K
             y_frozen = T_freeze_sd[frozen] / si.K
-            title = "Singular freezing of super-droplets"
+            default_title = "Singular freezing"
         else:
-            y_unfrozen = np.full(unfrozen.sum(), T_now / si.K)
-            y_frozen = event_temperatures[frozen] / si.K
-            title = "Time-dependent freezing of super-droplets"
-        if ax is None:
-            fig, ax = plt.subplots(figsize=(9, 5), constrained_layout=True)
+            y_unfrozen = np.full(
+                unfrozen.sum(),
+                T_now / si.K,
+            )
+            y_frozen = last_freezing_temperature[frozen] / si.K
+            default_title = "Time-dependent freezing"
+
+        if subplot_spec is None:
+            fig = plt.figure(figsize=(11, 7))
         else:
-            fig = ax.get_figure()
-        draw_background(fig, ax, area, temperature, joint_pdf)
+            fig = subplot_spec.get_gridspec().figure
+
+        ax, ax_area = draw_freezing_distribution(
+            fig,
+            area,
+            temperature,
+            joint_pdf,
+            [
+                A_sd[frozen],
+                y_frozen,
+                particulator.attributes["multiplicity"].to_ndarray()[frozen],
+            ],
+            subplot_spec=subplot_spec,
+        )
 
         ax.scatter(
             A_sd[unfrozen] / si.um**2,
@@ -261,10 +314,97 @@ def make_freezing_frame(
             alpha=0.85,
             label="Frozen super-droplets",
         )
-        ax.axhline(T_now / si.K, color="white", linestyle="--", linewidth=1.2)
-
-        ax.set_title(title)
+        ax.axhline(
+            T_now / si.K,
+            color="white",
+            linestyle="--",
+            linewidth=1.2,
+        )
         ax.legend(loc="upper left")
+
+        # Tytuł nad całym panelem, czyli nad górnym rozkładem.
+        ax_area.set_title(default_title if panel_title is None else panel_title)
+
         return fig
 
+    plot_func.history = history
     return plot_func
+
+
+def draw_freezing_distribution(
+    fig,
+    area,
+    temperature,
+    joint_pdf,
+    hist_attr,
+    subplot_spec=None,
+):
+    area_um2 = np.asarray(area) / si.um**2
+    temperature_K = np.asarray(temperature) / si.K
+    pdf = np.asarray(joint_pdf) * si.um**2 * si.K
+
+    if pdf.shape != (len(temperature_K), len(area_um2)):
+        raise ValueError("joint_pdf musi mieć kształt " "(len(temperature), len(area))")
+
+    # Rozkłady brzegowe.
+    pdf_area = np.trapezoid(pdf, x=temperature_K, axis=0)
+    pdf_temperature = np.trapezoid(pdf, x=area_um2, axis=1)
+
+    grid_kwargs = {
+        "height_ratios": (1, 4),
+        "width_ratios": (4, 1.2, 0.15),
+        "hspace": 0.04,
+        "wspace": 0.06,
+    }
+
+    if subplot_spec is None:
+        grid = fig.add_gridspec(2, 3, **grid_kwargs)
+    else:
+        grid = subplot_spec.subgridspec(2, 3, **grid_kwargs)
+
+    ax_main = fig.add_subplot(grid[1, 0])
+    ax_area = fig.add_subplot(grid[0, 0], sharex=ax_main)
+    ax_temperature = fig.add_subplot(grid[1, 1], sharey=ax_main)
+    ax_colorbar = fig.add_subplot(grid[1, 2])
+
+    mesh = ax_main.pcolormesh(
+        area_um2,
+        temperature_K,
+        pdf,
+        shading="auto",
+        cmap="viridis",
+    )
+    ax_main.set(
+        xscale="log",
+        xlabel="Immersed INP surface area [µm²]",
+        ylabel="Freezing temperature [K]",
+    )
+
+    ax_area.plot(area_um2, pdf_area, color="tab:blue")
+    ax_area.set_ylabel("Density [µm⁻²]")
+    ax_area.tick_params(labelbottom=False)
+    ax_area.hist(
+        hist_attr[0] / si.um**2,
+        weights=hist_attr[2],
+        density=True,
+        color="tab:orange",
+        log=True,
+        bins=20,
+        range=(np.amin(area_um2), np.amax(area_um2)),
+    )
+
+    ax_temperature.plot(
+        pdf_temperature,
+        temperature_K,
+        color="tab:orange",
+    )
+    ax_temperature.set_xlabel("Density [K⁻¹]")
+    ax_temperature.tick_params(labelleft=False)
+
+    fig.colorbar(
+        mesh,
+        cax=ax_colorbar,
+        label="Joint density [µm⁻² K⁻¹]",
+    )
+
+    return ax_main, ax_area
