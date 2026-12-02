@@ -26,6 +26,7 @@ from PySDM.dynamics.terminal_velocity import (
     RogersYau,
     ColumnarIceCrystal,
     IceSphere,
+    Null,
 )
 from PySDM.dynamics.terminal_velocity.gunn_and_kinzer import TpDependent
 
@@ -170,12 +171,14 @@ class Formulae:  # pylint: disable=too-few-public-methods,too-many-instance-attr
 
         # TODO #348
         self.terminal_velocity_class = {
+            "Null": Null,
             "GunnKinzer1949": GunnKinzer1949,
             "RogersYau": RogersYau,
             "TpDependent": TpDependent,
             "PowerSeries": PowerSeries,
         }[terminal_velocity]
         self.terminal_velocity_ice_class = {
+            "Null": Null,
             "ColumnarIceCrystal": ColumnarIceCrystal,
             "IceSphere": IceSphere,
         }[terminal_velocity_ice]
