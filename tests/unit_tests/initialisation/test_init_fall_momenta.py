@@ -42,7 +42,9 @@ class TestInitFallMomenta:
         Fall momenta correctly initialized to the terminal velocity * mass.
         """
         env = Box(
-            dt=1, dv=1, backend=backend_class(Formulae(terminal_velocity="RogersYau"))
+            dt=1,
+            dv=1,
+            backend=backend_class(Formulae(terminal_velocity="GunnKinzer1949")),
         )
         particulator = Particulator(
             n_sd=len(params["multiplicity"]),
@@ -63,7 +65,7 @@ class TestInitFallMomenta:
         assert np.allclose(
             init_fall_momenta(
                 water_mass=params["water mass"],
-                backend=backend_class(Formulae(terminal_velocity="RogersYau")),
+                backend=backend_class(Formulae(terminal_velocity="GunnKinzer1949")),
                 terminal_velocity_approx=GunnKinzer1949,
             ),
             terminal_momentum,
