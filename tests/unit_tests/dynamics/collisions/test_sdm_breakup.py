@@ -781,13 +781,15 @@ class TestSDMBreakup:
 
     @staticmethod
     def test_nonnegative_even_if_overflow(
-        backend=CPU(),
+        backend=CPU,
     ):  # pylint: disable=too-many-locals
         n_sd = 2**5
 
         dv = 1 * si.m**3
         dt = 1 * si.s
-        env = Box(dv=dv, dt=dt, backend=backend)
+        env = Box(
+            dv=dv, dt=dt, backend=backend(Formulae(terminal_velocity="RogersYau"))
+        )
 
         norm_factor = 100 / si.cm**3 * si.m**3
         X0 = Trivia.volume(const, radius=30.531 * si.micrometres)

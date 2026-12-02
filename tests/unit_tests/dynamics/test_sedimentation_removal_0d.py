@@ -5,7 +5,7 @@ import numpy as np
 from PySDM.dynamics import SedimentationRemoval0D
 from PySDM.physics import si
 from PySDM.environments import Box
-from PySDM import Particulator
+from PySDM import Particulator, Formulae
 from PySDM.backends import ThrustRTC
 from PySDM.products import ParticleConcentration, SuperDropletCountPerGridbox, Time
 
@@ -39,7 +39,11 @@ class TestSedimentationRemoval0D:  # pylint: disable=too-few-public-methods,too-
                         Time(),
                     ),
                     n_sd=len(multiplicities),
-                    environment=Box(dv=dv, dt=dt, backend=backend_class()),
+                    environment=Box(
+                        dv=dv,
+                        dt=dt,
+                        backend=backend_class(Formulae(terminal_velocity="RogersYau")),
+                    ),
                     dynamics=(
                         SedimentationRemoval0D(
                             stochastic_sedimentation_removal=stochastic

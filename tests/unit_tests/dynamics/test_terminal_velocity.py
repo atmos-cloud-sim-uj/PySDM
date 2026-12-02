@@ -125,6 +125,7 @@ def test_ice_particle_terminal_velocities_basics(backend_class, ice_variant):
     water_mass = np.logspace(base=10, start=-16, stop=-7, num=10) * si.kg
     formulae_enabling_terminal_velocity_ice_calculation = Formulae(
         particle_shape_and_density="MixedPhaseSpheres",
+        terminal_velocity="RogersYau",
         terminal_velocity_ice=ice_variant,
     )
     particulator = Particulator(
@@ -202,6 +203,7 @@ def test_columnar_ice_crystal_terminal_velocity_against_spichtinger_and_gierens_
 
     formulae_enabling_terminal_velocity_ice_calculation = Formulae(
         particle_shape_and_density="MixedPhaseSpheres",
+        terminal_velocity="RogersYau",
         terminal_velocity_ice="ColumnarIceCrystal",
     )
 
