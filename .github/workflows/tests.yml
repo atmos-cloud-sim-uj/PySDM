@@ -312,14 +312,12 @@ jobs:
               ffmpeg -i /tmp/pytest/test_run_notebooks_*/output/${anim_name}.ogv -loop 0 -vf "fps=10,split[s0][s1];[s0]palettegen[p];[s1][p]paletteuse" $HOME/work/_temp/_github_home/figures/${anim_name}_${{ matrix.platform }}.gif
           done
           for anim_name in parcel_animation; do
-              mv /tmp/pytest/test_run_notebooks_*/${anim_name}.gif $HOME/work/_temp/_github_home/figures/${anim_name}_${{ matrix.platform }}.gif
-              mv /tmp/pytest/test_run_notebooks_*/${anim_name}_frame_00000.pdf $HOME/work/_temp/_github_home/figures/${anim_name}_${{ matrix.platform }}_frame_00000.pdf
-              mv /tmp/pytest/test_run_notebooks_*/${anim_name}_frame_00010.pdf $HOME/work/_temp/_github_home/figures/${anim_name}_${{ matrix.platform }}_frame_00010.pdf
-              mv /tmp/pytest/test_run_notebooks_*/${anim_name}_frame_00020.pdf $HOME/work/_temp/_github_home/figures/${anim_name}_${{ matrix.platform }}_frame_00020.pdf
-              mv /tmp/pytest/test_run_notebooks_*/${anim_name}_frame_00030.pdf $HOME/work/_temp/_github_home/figures/${anim_name}_${{ matrix.platform }}_frame_00030.pdf
-              mv /tmp/pytest/test_run_notebooks_*/${anim_name}_frame_00040.pdf $HOME/work/_temp/_github_home/figures/${anim_name}_${{ matrix.platform }}_frame_00040.pdf
+              for file in /tmp/pytest/test_run_notebooks_*/${anim_name}*; do
+                  [ -f "$file" ] || continue
+                  filename=$(basename "$file")
+                  mv "$file" "$HOME/work/_temp/_github_home/figures/${filename/parcel_animation/${anim_name}_${{ matrix.platform }}}"
+              done
           done
-          ls $HOME/work/_temp/_github_home/figures
 
       - name: animation movie and frames upload
         if: ( startsWith(matrix.platform, 'ubuntu-') ) && contains(matrix.test-suite, env.anim_test-suite) && matrix.python-version == env.anim_python-version
@@ -327,10 +325,8 @@ jobs:
         with:
           name: animation-${{ matrix.platform }}
           if-no-files-found: error
-          path: |
-            ~/work/_temp/_github_home/figures/*.gif
-            ~/work/_temp/_github_home/figures/*.pdf
-            
+          path: ~/work/_temp/_github_home/figures/*
+
       - name: tip release upload
         if: github.ref == 'refs/heads/main' && ( startsWith(matrix.platform, 'ubuntu-') ) && contains(matrix.test-suite, env.anim_test-suite) && matrix.python-version == env.anim_python-version
         uses: eine/tip@master
