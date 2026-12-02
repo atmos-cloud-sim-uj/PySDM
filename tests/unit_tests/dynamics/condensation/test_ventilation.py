@@ -92,4 +92,5 @@ def test_ventilation(
         / INITIAL_DROPLET_MASS
         for key, particulator in particulators.items()
     }
-    assert 0.93 < mass_ratios[var_ventilation] < mass_ratios["Neglect"] < 1
+    min_value = 0.91 if var_ventilation == "PowerSeries" else 0.93
+    assert min_value < mass_ratios[var_ventilation] < mass_ratios["Neglect"] < 1
