@@ -51,7 +51,7 @@ class Settings:
         collision_kernel=None,
         old_buggy_density_formula=False,
     ):
-        self.formulae = formulae or Formulae()
+        self.formulae = formulae or Formulae(terminal_velocity="RogersYau")
         self.n_sd_per_gridbox = n_sd_per_gridbox
         self.p0 = p0
         self.kappa = kappa

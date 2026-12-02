@@ -52,7 +52,14 @@ class TestFragmentations:  # pylint: disable=too-few-public-methods
             dv=None,
             dt=np.nan,
             backend=backend_class(
-                Formulae(fragmentation_function=fragmentation_fn.__class__.__name__)
+                Formulae(
+                    fragmentation_function=fragmentation_fn.__class__.__name__,
+                    terminal_velocity=(
+                        "RogersYau"
+                        if fragmentation_fn.__class__.__name__ == "Straub2010Nf"
+                        else "Null"
+                    ),
+                )
             ),
         )
         particulator = Particulator(
@@ -124,7 +131,12 @@ class TestFragmentations:  # pylint: disable=too-few-public-methods
                 dt=np.nan,
                 backend=backend_class(
                     Formulae(
-                        fragmentation_function=fragmentation_fn.__class__.__name__
+                        fragmentation_function=fragmentation_fn.__class__.__name__,
+                        terminal_velocity=(
+                            "RogersYau"
+                            if fragmentation_fn.__class__.__name__ == "Straub2010Nf"
+                            else "Null"
+                        ),
                     ),
                     double_precision=True,
                 ),
@@ -184,7 +196,14 @@ class TestFragmentations:  # pylint: disable=too-few-public-methods
                 dv=None,
                 dt=np.nan,
                 backend=backend_class(
-                    Formulae(fragmentation_function=fragmentation_fn.__class__.__name__)
+                    Formulae(
+                        fragmentation_function=fragmentation_fn.__class__.__name__,
+                        terminal_velocity=(
+                            "RogersYau"
+                            if fragmentation_fn.__class__.__name__ == "Straub2010Nf"
+                            else "Null"
+                        ),
+                    )
                 ),
             ),
             dynamics=(
@@ -249,7 +268,14 @@ class TestFragmentations:  # pylint: disable=too-few-public-methods
                 dv=None,
                 dt=np.nan,
                 backend=backend_class(
-                    Formulae(fragmentation_function=fragmentation_fn.__class__.__name__)
+                    Formulae(
+                        fragmentation_function=fragmentation_fn.__class__.__name__,
+                        terminal_velocity=(
+                            "RogersYau"
+                            if fragmentation_fn.__class__.__name__ == "Straub2010Nf"
+                            else "Null"
+                        ),
+                    )
                 ),
             ),
             dynamics=(
@@ -314,7 +340,14 @@ class TestFragmentations:  # pylint: disable=too-few-public-methods
         res = np.empty((n, 2), dtype=np.double)
 
         backend = CPU(
-            Formulae(fragmentation_function=fragmentation_fn.__class__.__name__)
+            Formulae(
+                fragmentation_function=fragmentation_fn.__class__.__name__,
+                terminal_velocity=(
+                    "RogersYau"
+                    if fragmentation_fn.__class__.__name__ == "Straub2010Nf"
+                    else "Null"
+                ),
+            )
         )
         volume = np.asarray(
             [
