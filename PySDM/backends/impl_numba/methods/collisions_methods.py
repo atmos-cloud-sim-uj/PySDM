@@ -290,8 +290,8 @@ class CollisionsMethods(BackendMethods):
             warn_overflows,
             particle_mass,
         ):
+            assert attributes_maximum.shape[0] == 0
             attributes = attributes_extensive
-
             # pylint: disable=not-an-iterable,too-many-nested-blocks,too-many-locals
             for i in numba.prange(length // 2):
                 j, k, skip_pair = pair_indices(i, idx, is_first_in_pair, gamma)

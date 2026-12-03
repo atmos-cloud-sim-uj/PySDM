@@ -23,7 +23,6 @@ class CollisionsMethods(BackendMethods):
             multiplicity,
             idx,
             attributes_extensive,
-            attributes_maximum,
             gamma,
             is_first_in_pair,
         ):
@@ -100,7 +99,6 @@ class CollisionsMethods(BackendMethods):
             multiplicity.data,
             idx.data,
             attributes_extensive.data,
-            attributes_maximum.data,
             gamma.data,
             is_first_in_pair.indicator.data,
         )
