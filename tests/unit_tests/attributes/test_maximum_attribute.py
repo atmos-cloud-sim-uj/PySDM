@@ -32,7 +32,7 @@ def test_maximum_attribute(
         dynamics=(
             Coalescence(collision_kernel=ConstantK(a=kernel_const), adaptive=False),
         ),
-        environment=Box(dt=1, dv=1, backend=backend_instance),
+        environment=Box(dt=1, dv=1, backend=backend_instance_with_jax),
         attributes={
             attr: np.asarray(tf_in),
             "multiplicity": np.asarray(multiplicities),

@@ -11,6 +11,7 @@ from PySDM.backends.impl_numba import conf
 from PySDM.backends.impl_numba.atomic_operations import atomic_add
 from PySDM.backends.impl_numba.storage import Storage
 from PySDM.backends.impl_numba.warnings import warn
+from attributes.impl import extensive_attribute
 
 
 @numba.njit(**{**conf.JIT_FLAGS, **{"parallel": False}})
@@ -503,7 +504,8 @@ class CollisionsMethods(BackendMethods):
         *,
         multiplicity,
         idx,
-        attributes,
+        attributes_extensive,
+        attributes_maximum,
         gamma,
         rand,
         Ec,
@@ -520,11 +522,12 @@ class CollisionsMethods(BackendMethods):
         max_multiplicity,
     ):
         # pylint: disable=too-many-locals
+        assert attributes_maximum.shape[0] == 0
         self._collision_coalescence_breakup_body(
             multiplicity=multiplicity.data,
             idx=idx.data,
             length=len(idx),
-            attributes=attributes.data,
+            attributes=attributes_extensive.data,
             gamma=gamma.data,
             rand=rand.data,
             Ec=Ec.data,
