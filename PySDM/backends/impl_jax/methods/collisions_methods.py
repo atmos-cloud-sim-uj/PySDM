@@ -22,7 +22,7 @@ class CollisionsMethods(BackendMethods):
         def body(  # pylint: disable=too-many-locals
             multiplicity,
             idx,
-            attributes,
+            attributes_extensive,
             gamma,
             is_first_in_pair,
         ):
@@ -41,12 +41,14 @@ class CollisionsMethods(BackendMethods):
 
             # CASE new_n > 0
             mult_pos_updates = jnp.where(pos_mask, new_n, multiplicity[j])
-            attr_pos_delta = gamma[i] * attributes[:, j]
+            attr_pos_delta = gamma[i] * attributes_extensive[:, j]
 
             attr_pos_delta = attr_pos_delta * pos_mask
 
             # CASE new_n <= 0
-            new_attr = gamma[i] * attributes[:, j] + attributes[:, k]
+            new_attr = (
+                gamma[i] * attributes_extensive[:, j] + attributes_extensive[:, k]
+            )
 
             new_attr = new_attr * zero_mask
 
@@ -65,7 +67,7 @@ class CollisionsMethods(BackendMethods):
 
             multiplicity = multiplicity.at[k].set(mult_k)
 
-            attributes = attributes.at[:, k].add(attr_pos_delta)
+            attributes = attributes_extensive.at[:, k].add(attr_pos_delta)
 
             attributes = attributes.at[:, j].set(
                 jnp.where(zero_mask, new_attr, attributes[:, j])
@@ -83,7 +85,8 @@ class CollisionsMethods(BackendMethods):
         *,
         multiplicity,
         idx,
-        attributes,
+        attributes_extensive,
+        attributes_maximum,
         gamma,
         healthy,  # pylint: disable=unused-argument
         cell_id,  # pylint: disable=unused-argument
@@ -91,10 +94,11 @@ class CollisionsMethods(BackendMethods):
         is_first_in_pair,
         # TODO #1913: implement rates, multi-cell collisions and healthy
     ):
-        multiplicity.data, attributes.data = self._collision_coalescence_body(
+        assert attributes_maximum.shape[0] == 0
+        multiplicity.data, attributes_extensive.data = self._collision_coalescence_body(
             multiplicity.data,
             idx.data,
-            attributes.data,
+            attributes_extensive.data,
             gamma.data,
             is_first_in_pair.indicator.data,
         )
