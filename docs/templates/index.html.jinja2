@@ -115,18 +115,18 @@ pytest PySDM</code></pre>
         </p>
         <pre><code>git clone https://github.com/open-atmos/PySDM.git
 pip install -e PySDM -e PySDM/examples
-jupyter-notebook PySDM/examples</code></pre>
+jupyter-notebook PySDM/examples/PySDM_examples</code></pre>
     </div>
         <div style="padding-top: 0.5em">
         <h2>Dependencies</h2>
         <p>
-            PySDM depends on <a href="https://numpy.org/">NumPy</a>, <a href="https://numba.pydata.org/">Numba</a>,
+            PySDM depends on <a href="https://numpy.org/">NumPy</a>, <a href="https://numba.pydata.org/">Numba</a>, <a href="https://docs.jax.dev/en/latest/index.html">Jax</a>,
             <a href="https://pypi.org/project/ThrustRTC/">ThrustRTC</a>, <a href="https://scipy.org/">SciPy</a>, <a href="https://pint.readthedocs.io/">Pint</a>,
             <a href="https://pypi.org/project/chempy/">chempy</a>, <a href="https://pypi.org/project/pyevtk/">pyevtk</a> and <a href="https://github.com/fynv/CURandRTC">CURandRTC</a>
         </p>
         <p>
-            PySDM-examples requires additional packages listed in <code>install_requires</code> in
-            <a href="https://github.com/open-atmos/PySDM/blob/main/examples/setup.py">setup.py</a>.
+            PySDM-examples requires additional packages listed in <code>dependencies</code> in
+            <a href="https://github.com/open-atmos/PySDM/blob/main/examples/pyproject.toml">pyproject.toml</a>.
             Amongst them is PySDM.
         </p>
     </div>
