@@ -6,7 +6,7 @@ Test initialization of
 import numpy as np
 import pytest
 
-from PySDM import Particulator
+from PySDM import Particulator, Formulae
 from PySDM.environments.box import Box
 from PySDM.initialisation import init_fall_momenta
 from PySDM.physics import si
@@ -37,11 +37,15 @@ def params_fixture(request):
 
 class TestInitFallMomenta:
     @staticmethod
-    def test_init_to_terminal_velocity(params, backend_instance):
+    def test_init_to_terminal_velocity(params, backend_class):
         """
         Fall momenta correctly initialized to the terminal velocity * mass.
         """
-        env = Box(dt=1, dv=1, backend=backend_instance)
+        env = Box(
+            dt=1,
+            dv=1,
+            backend=backend_class(Formulae(terminal_velocity="GunnKinzer1949")),
+        )
         particulator = Particulator(
             n_sd=len(params["multiplicity"]),
             environment=env,
@@ -61,7 +65,7 @@ class TestInitFallMomenta:
         assert np.allclose(
             init_fall_momenta(
                 water_mass=params["water mass"],
-                backend=backend_instance,
+                backend=backend_class(Formulae(terminal_velocity="GunnKinzer1949")),
                 terminal_velocity_approx=GunnKinzer1949,
             ),
             terminal_momentum,

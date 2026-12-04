@@ -11,7 +11,8 @@ from PySDM.physics import si
 def test_reynolds_number(water_mass, backend_class):
     # arrange
     formulae_enabling_reynolds_number_calculation = Formulae(
-        ventilation="Froessling1938"
+        ventilation="Froessling1938",
+        terminal_velocity="RogersYau",
     )
     env = Box(
         dt=None,

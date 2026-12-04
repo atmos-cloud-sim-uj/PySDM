@@ -5,7 +5,7 @@ Test `PySDM.dynamics.RelaxedVelocity` dynamic
 import numpy as np
 import pytest
 
-from PySDM import Particulator
+from PySDM import Particulator, Formulae
 from PySDM.dynamics import RelaxedVelocity
 from PySDM.environments.box import Box
 from PySDM.physics import si
@@ -42,7 +42,7 @@ def constant_timescale_fixture(request):
     return request.param
 
 
-def test_small_timescale(default_attributes, constant_timescale, backend_instance):
+def test_small_timescale(default_attributes, constant_timescale, backend_class):
     """
     When the fall velocity is initialized to 0 and relaxation is very quick,
     the velocity should quickly approach the terminal velocity
@@ -53,7 +53,9 @@ def test_small_timescale(default_attributes, constant_timescale, backend_instanc
 
     particulator = Particulator(
         requested_attributes=("relative fall velocity", "terminal velocity"),
-        environment=Box(dt=1, dv=1, backend=backend_instance),
+        environment=Box(
+            dt=1, dv=1, backend=backend_class(Formulae(terminal_velocity="RogersYau"))
+        ),
         attributes=default_attributes,
         products=(),
         dynamics=(RelaxedVelocity(c=1e-12, constant=constant_timescale),),
@@ -68,7 +70,7 @@ def test_small_timescale(default_attributes, constant_timescale, backend_instanc
     )
 
 
-def test_large_timescale(default_attributes, constant_timescale, backend_instance):
+def test_large_timescale(default_attributes, constant_timescale, backend_class):
     """
     When the fall velocity is initialized to 0 and relaxation is very slow,
     the velocity should remain 0
@@ -81,7 +83,9 @@ def test_large_timescale(default_attributes, constant_timescale, backend_instanc
         attributes=default_attributes,
         products=(),
         n_sd=len(default_attributes["multiplicity"]),
-        environment=Box(dt=1, dv=1, backend=backend_instance),
+        environment=Box(
+            dt=1, dv=1, backend=backend_class(Formulae(terminal_velocity="RogersYau"))
+        ),
         dynamics=(RelaxedVelocity(c=1e15, constant=constant_timescale),),
         requested_attributes=("relative fall velocity", "terminal velocity"),
     )
@@ -94,7 +98,7 @@ def test_large_timescale(default_attributes, constant_timescale, backend_instanc
     )
 
 
-def test_behavior(default_attributes, constant_timescale, backend_instance):
+def test_behavior(default_attributes, constant_timescale, backend_class):
     """
     The fall velocity should approach the terminal velocity exponentially
     """
@@ -106,7 +110,9 @@ def test_behavior(default_attributes, constant_timescale, backend_instance):
         attributes=default_attributes,
         products=(),
         n_sd=len(default_attributes["multiplicity"]),
-        environment=Box(dt=1, dv=1, backend=backend_instance),
+        environment=Box(
+            dt=1, dv=1, backend=backend_class(Formulae(terminal_velocity="RogersYau"))
+        ),
         dynamics=(RelaxedVelocity(c=100, constant=constant_timescale),),
         requested_attributes=("relative fall velocity", "terminal velocity"),
     )

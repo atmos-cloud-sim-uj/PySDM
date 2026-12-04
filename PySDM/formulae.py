@@ -26,6 +26,7 @@ from PySDM.dynamics.terminal_velocity import (
     RogersYau,
     ColumnarIceCrystal,
     IceSphere,
+    Null,
 )
 from PySDM.dynamics.terminal_velocity.gunn_and_kinzer import TpDependent
 
@@ -55,7 +56,7 @@ class Formulae:  # pylint: disable=too-few-public-methods,too-many-instance-attr
         freezing_temperature_spectrum: str = "Null",
         heterogeneous_ice_nucleation_rate: str = "Null",
         homogeneous_ice_nucleation_rate: str = "Null",
-        fragmentation_function: str = "AlwaysN",
+        fragmentation_function: str = "Null",
         isotope_equilibrium_fractionation_factors: str = "Null",
         isotope_kinetic_fractionation_factors: str = "Null",
         isotope_meteoric_water_line: str = "Null",
@@ -67,8 +68,8 @@ class Formulae:  # pylint: disable=too-few-public-methods,too-many-instance-attr
         optical_albedo: str = "Null",
         optical_depth: str = "Null",
         particle_shape_and_density: str = "LiquidSpheres",
-        terminal_velocity: str = "GunnKinzer1949",
-        terminal_velocity_ice: str = "ColumnarIceCrystal",
+        terminal_velocity: str = "Null",
+        terminal_velocity_ice: str = "Null",
         air_dynamic_viscosity: str = "ZografosEtAl1987",
         bulk_phase_partitioning: str = "Null",
         handle_all_breakups: bool = False,
@@ -170,12 +171,14 @@ class Formulae:  # pylint: disable=too-few-public-methods,too-many-instance-attr
 
         # TODO #348
         self.terminal_velocity_class = {
+            "Null": Null,
             "GunnKinzer1949": GunnKinzer1949,
             "RogersYau": RogersYau,
             "TpDependent": TpDependent,
             "PowerSeries": PowerSeries,
         }[terminal_velocity]
         self.terminal_velocity_ice_class = {
+            "Null": Null,
             "ColumnarIceCrystal": ColumnarIceCrystal,
             "IceSphere": IceSphere,
         }[terminal_velocity_ice]

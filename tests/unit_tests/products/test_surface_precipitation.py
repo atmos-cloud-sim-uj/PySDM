@@ -3,7 +3,7 @@
 import pytest
 import numpy as np
 
-from PySDM import Particulator
+from PySDM import Particulator, Formulae
 from PySDM.backends import ThrustRTC
 from PySDM.physics import si
 from PySDM.impl.mesh import Mesh
@@ -65,7 +65,7 @@ class TestSurfacePrecipitation:
 
         # arrange
         n_cell = 1
-        backend = backend_class(n_dims=1)
+        backend = backend_class(Formulae(terminal_velocity="RogersYau"), n_dims=1)
         particulator = Particulator(
             attributes={
                 "multiplicity": np.asarray([multiplicity] * n_sd),

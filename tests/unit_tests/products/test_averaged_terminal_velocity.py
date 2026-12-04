@@ -1,7 +1,7 @@
 # pylint: disable=missing-module-docstring,missing-class-docstring,missing-function-docstring
 import numpy as np
 
-from PySDM import Particulator
+from PySDM import Particulator, Formulae
 from PySDM.backends import CPU
 from PySDM.environments import Box
 from PySDM.physics import si
@@ -20,7 +20,9 @@ u = np.array([18, 27, 72, 117, 162, 206, 247, 287, 327, 367, 403, 464, 517, 565]
 class TestAveragedTerminalVelocity:
     @staticmethod
     def _make_particulator(attributes: dict, weighting="volume"):
-        env = Box(dt=dt, dv=np.nan, backend=CPU())
+        env = Box(
+            dt=dt, dv=np.nan, backend=CPU(Formulae(terminal_velocity="GunnKinzer1949"))
+        )
         particulator = Particulator(
             n_sd=len(attributes["multiplicity"]),
             environment=env,
