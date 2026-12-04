@@ -51,7 +51,7 @@ CI_version_pins = [
     "vtk==9.7",
     "pyrcel==2.0.0",
     "pyvinecopulib==1.0.0",
-    "cmcrameri==1.10",
+    "cmcrameri==2.0.0",
     "cmap==0.8.0",
     "netCDF4==1.7.4",
 ]
