@@ -148,14 +148,13 @@ class Collision:  # pylint: disable=too-many-instance-attributes
         )
         self.coalescence_rate = self.particulator.Storage.from_ndarray(*counter_args)
 
+        self.Ec_temp = self.particulator.PairwiseStorage.empty(**empty_args_pairwise)
+
         if self.enable_breakup:
             self.n_fragment = self.particulator.PairwiseStorage.empty(
                 **empty_args_pairwise
             )
             self.fragment_mass = self.particulator.PairwiseStorage.empty(
-                **empty_args_pairwise
-            )
-            self.Ec_temp = self.particulator.PairwiseStorage.empty(
                 **empty_args_pairwise
             )
             self.Eb_temp = self.particulator.PairwiseStorage.empty(
@@ -213,6 +212,8 @@ class Collision:  # pylint: disable=too-many-instance-attributes
             )
         else:
             proc_rand = None
+            self.compute_coalescence_efficiency(self.Ec_temp, self.is_first_in_pair)
+            prob *= self.Ec_temp
 
         self.compute_gamma(
             prob=prob, rand=rand, is_first_in_pair=self.is_first_in_pair, out=self.gamma

@@ -13,7 +13,7 @@ from PySDM.dynamics.collisions.coalescence_efficiencies import (
     SpecifiedEff,
     Straub2010Ec,
 )
-from PySDM.dynamics.collisions.collision_kernels import Geometric
+from PySDM.dynamics.collisions.collision_kernels import ConstantK, Geometric
 from PySDM.dynamics import Coalescence
 from PySDM.environments import Box
 from PySDM.physics import si
@@ -132,3 +132,37 @@ class TestEfficiencies:
         # assert
         assert np.nanmax(res) <= 1
         assert np.nanmin(res) >= 0
+
+    @staticmethod
+    @pytest.mark.parametrize("Ec", (0.0, 0.25, 0.5, 1.0))
+    def test_coalescence_efficiency_used_without_breakup(Ec, backend_class=CPU):
+        """with breakup disabled, a fraction Ec of colliding pairs should coalesce"""
+        # arrange
+        n_sd = 2000
+        multiplicity = 5000
+        particulator = Particulator(
+            n_sd=n_sd,
+            environment=Box(dv=1 * si.m**3, dt=1 * si.s, backend=backend_class()),
+            attributes={
+                "volume": np.full(n_sd, 100 * si.um**3),
+                "multiplicity": np.full(n_sd, multiplicity),
+            },
+            dynamics=(
+                Coalescence(
+                    # probability of collision for each candidate pair just below 1
+                    collision_kernel=ConstantK(a=1e-1 * si.cm**3 / si.s),
+                    coalescence_efficiency=ConstEc(Ec=Ec),
+                ),
+            ),
+        )
+
+        # act
+        particulator.advance(1)
+
+        # assert
+        n_pairs = n_sd // 2
+        n_coalesced_pairs = (
+            n_sd * multiplicity
+            - particulator.attributes["multiplicity"].to_ndarray().sum()
+        ) / multiplicity
+        np.testing.assert_allclose(n_coalesced_pairs / n_pairs, Ec, atol=0.05)
