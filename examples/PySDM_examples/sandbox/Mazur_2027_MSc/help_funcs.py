@@ -499,3 +499,209 @@ def make_freezing_frame(
     plot_func.event_temperatures = event_temperatures
     plot_func.event_multiplicities = event_multiplicities
     return plot_func
+
+
+def collect_freezing_history(
+    particulator,
+    n_steps,
+    T0,
+    cooling_rate,
+    singular,
+):
+    """Wykonuje symulację i zapisuje stan początkowy oraz każdy kolejny krok."""
+    T_homogeneous = 235 * si.K
+
+    def snapshot(step, T_now):
+        attributes = particulator.attributes
+
+        frame = {
+            "step": step,
+            "temperature": T_now,
+            "signed_water_mass": attributes["signed water mass"].to_ndarray().copy(),
+            "immersed_surface_area": attributes["immersed surface area"]
+            .to_ndarray()
+            .copy(),
+            "multiplicity": attributes["multiplicity"].to_ndarray().copy(),
+        }
+
+        temperature_attribute = (
+            "freezing temperature" if singular else "temperature of last freezing"
+        )
+        frame["freezing_temperature"] = (
+            attributes[temperature_attribute].to_ndarray().copy()
+        )
+
+        return frame
+
+    frames = [snapshot(step=0, T_now=T0)]
+
+    initial = frames[0]
+    initial_valid = (initial["immersed_surface_area"] > 0) & (
+        initial["multiplicity"] > 0
+    )
+    if singular:
+        initial_valid &= initial["freezing_temperature"] > T_homogeneous
+
+    total_inp_multiplicity = initial["multiplicity"][initial_valid].sum()
+
+    if total_inp_multiplicity <= 0:
+        raise ValueError("Brak kropli z INP o dodatniej multiplicity")
+
+    for step in range(1, n_steps + 1):
+        T_now = T0 - step * particulator.dt * cooling_rate
+
+        update_thermo(
+            particulator.environment,
+            T=T_now,
+        )
+        particulator.advance(1)
+
+        frames.append(snapshot(step=step, T_now=T_now))
+
+    return {
+        "frames": frames,
+        "singular": singular,
+        "total_inp_multiplicity": total_inp_multiplicity,
+        "T_homogeneous": T_homogeneous,
+    }
+
+
+def make_freezingwithcollisions_history_plot(
+    history,
+    area,
+    temperature,
+    formulae,
+    *,
+    freezing_inp_dry_radius=10 * si.um,
+    inp_surface_sigma=2.5,
+):
+    """Zwraca funkcję rysującą klatkę i, bez zmieniania symulacji."""
+    A, T = np.meshgrid(area, temperature)
+
+    freezing_pdf = formulae.freezing_temperature_spectrum.pdf(
+        T=T,
+        A_insol=A,
+    )
+
+    surface_median = formulae.trivia.sphere_surface(
+        diameter=2 * freezing_inp_dry_radius
+    )
+    surface_spectrum = Lognormal(
+        norm_factor=1,
+        m_mode=surface_median,
+        s_geom=inp_surface_sigma,
+    )
+    joint_pdf = freezing_pdf * surface_spectrum.pdf(A)
+    singular = history["singular"]
+    total_inp_multiplicity = history["total_inp_multiplicity"]
+    T_homogeneous = history["T_homogeneous"]
+    area_bins = np.geomspace(
+        area[0] / si.um**2,
+        area[-1] / si.um**2,
+        45,
+    )
+    T_bins = np.linspace(
+        temperature[0] / si.K,
+        temperature[-1] / si.K,
+        45,
+    )
+
+    def plot_func(i, subplot_spec=None, panel_title=None):
+        frame = history["frames"][i]
+        T_now = frame["temperature"]
+        A_sd = frame["immersed_surface_area"]
+        signed_mass = frame["signed_water_mass"]
+        multiplicity = frame["multiplicity"]
+        freezing_temperature = frame["freezing_temperature"]
+
+        valid = (A_sd > 0) & (multiplicity > 0)
+        if singular:
+            valid &= freezing_temperature > T_homogeneous
+
+        frozen = valid & (signed_mass < 0)
+        unfrozen = valid & (signed_mass >= 0)
+
+        if singular:
+            y_unfrozen = freezing_temperature[unfrozen] / si.K
+            default_title = "Singular freezing + collisions"
+        else:
+            y_unfrozen = np.full(
+                np.count_nonzero(unfrozen),
+                T_now / si.K,
+            )
+            default_title = "Time-dependent freezing + collisions"
+
+        if subplot_spec is None:
+            fig = plt.figure(figsize=(11, 7))
+        else:
+            fig = subplot_spec.get_gridspec().figure
+
+        ax, ax_area, ax_temperature = draw_freezing_distribution(
+            fig,
+            area,
+            temperature,
+            joint_pdf,
+            subplot_spec=subplot_spec,
+        )
+
+        ax.scatter(
+            A_sd[unfrozen] / si.um**2,
+            y_unfrozen,
+            color="mediumseagreen",
+            s=14,
+            alpha=0.7,
+            label="Liquid super-droplets",
+        )
+        ax.scatter(
+            A_sd[frozen] / si.um**2,
+            freezing_temperature[frozen] / si.K,
+            color="crimson",
+            s=14,
+            alpha=0.85,
+            label="Frozen super-droplets",
+        )
+        ax.axhline(
+            T_now / si.K,
+            color="white",
+            linestyle="--",
+            linewidth=1.2,
+        )
+        ax.legend(loc="upper left")
+        area_mask = valid & (A_sd >= area[0]) & (A_sd <= area[-1])
+        if np.any(area_mask):
+            ax_area.hist(
+                A_sd[area_mask] / si.um**2,
+                bins=area_bins,
+                weights=multiplicity[area_mask],
+                density=True,
+                histtype="step",
+                color="white",
+                linewidth=1.5,
+                label="Simulated",
+            )
+            ax_area.legend(loc="upper right")
+        T_frozen = freezing_temperature[frozen] / si.K
+        frozen_weights = multiplicity[frozen]
+        in_range = (
+            np.isfinite(T_frozen) & (T_frozen >= T_bins[0]) & (T_frozen <= T_bins[-1])
+        )
+        if np.any(in_range):
+            counts, _ = np.histogram(
+                T_frozen[in_range],
+                bins=T_bins,
+                weights=frozen_weights[in_range],
+            )
+            observed_density = counts / total_inp_multiplicity / np.diff(T_bins)
+            ax_temperature.stairs(
+                observed_density,
+                T_bins,
+                orientation="horizontal",
+                color="white",
+                linewidth=1.5,
+                label="Currently frozen",
+            )
+            ax_temperature.legend(loc="upper right")
+        ax_area.set_title(default_title if panel_title is None else panel_title)
+        return fig
+
+    return plot_func
