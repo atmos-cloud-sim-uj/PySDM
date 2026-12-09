@@ -108,7 +108,7 @@ jobs:
         with:
           release: R2024b
           cache: true
-      - uses: matlab-actions/run-command@v3.3
+      - uses: matlab-actions/run-command@v3.4
         with:
           command: docs_code
       - id: thrustrtc
@@ -121,7 +121,7 @@ jobs:
       - if: steps.thrustrtc.outputs.enable == 'true'
         run: sed -i -e 's/CPU/GPU/g' docs_code.m
       - if: steps.thrustrtc.outputs.enable == 'true'
-        uses: matlab-actions/run-command@v3.3
+        uses: matlab-actions/run-command@v3.4
         with:
           command: docs_code
 
