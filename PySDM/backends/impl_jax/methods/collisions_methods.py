@@ -205,34 +205,40 @@ class CollisionsMethods(BackendMethods):
 
         liquid_liquid = self.formulae.collision_kernel.liquid_liquid.jax
 
-        def body(idx, output, is_first_in_pair, attr0, attr1, attr2, i):
-            output.at[
-                i // 2
-            ].add(  # TODO #1913: should be doable without multiplying by zero and adding...
-                is_first_in_pair[i]
-                * liquid_liquid(
-                    attr0[idx[i]],
-                    attr0[idx[i + 1]],
-                    attr1[idx[i]],
-                    attr1[idx[i + 1]],
-                    attr2[idx[i]],
-                    attr2[idx[i + 1]],
-                )
-            )
-            return output
+        def body(idx, is_first_in_pair, attr0, attr1, attr2, output):
+            i = jnp.arange(len(is_first_in_pair) - 1)
 
-        return jax.jit(jax.vmap(body, in_axes=(None, None, None, None, None, None, 0)))
+            def kernel_for_pair(i_pair):
+                return liquid_liquid(
+                    attr0[idx[i_pair]],
+                    attr0[idx[i_pair + 1]],
+                    attr1[idx[i_pair]],
+                    attr1[idx[i_pair + 1]],
+                    attr2[idx[i_pair]],
+                    attr2[idx[i_pair + 1]],
+                )
+
+            pair_kernel = jax.vmap(kernel_for_pair)(i)
+            contributions = jnp.where(
+                is_first_in_pair[i],
+                pair_kernel,
+                jnp.zeros_like(pair_kernel),
+            )
+            return (
+                jnp.zeros_like(output).at[i // 2].add(contributions)
+            )  # TODO #1913: should be doable without multiplying by zero and adding...
+
+        return jax.jit(body)
 
     def collision_kernel(
         self, *, signed_water_mass, output, is_first_in_pair, attr0, attr1, attr2
     ):
-        output.fill(0)
-        self._collision_kernel(
+        result = self._collision_kernel(
             attr0.idx.data,
-            output.data,
             is_first_in_pair.indicator.data,
             attr0.data,
             attr1.data,
             attr2.data,
-            jnp.arange(len(signed_water_mass)),
-        ).block_until_ready()
+            output.data,
+        )
+        output.fill(result.block_until_ready())

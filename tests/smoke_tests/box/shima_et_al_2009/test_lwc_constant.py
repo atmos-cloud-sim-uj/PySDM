@@ -75,7 +75,6 @@ def test_lwc_constant(backend_class_with_jax, croupier, adaptive):
     attributes["volume"], attributes["multiplicity"] = ConstantMultiplicity(
         spectrum
     ).sample_deterministic(n_sd)
-
     particulator = Particulator(
         attributes=attributes,
         n_sd=n_sd,
