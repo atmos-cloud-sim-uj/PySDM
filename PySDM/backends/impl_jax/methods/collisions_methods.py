@@ -197,3 +197,48 @@ class CollisionsMethods(BackendMethods):
         # TODO #1913:  implement sorting
         cell_start = cell_start.at[0].set(0)
         return cell_start
+
+    @cached_property
+    def _collision_kernel(self):
+        if self.formulae.particle_shape_and_density.supports_mixed_phase():
+            raise NotImplementedError()
+
+        liquid_liquid = self.formulae.collision_kernel.liquid_liquid.jax
+
+        def body(idx, is_first_in_pair, attr0, attr1, attr2, output):
+            i = jnp.arange(len(is_first_in_pair) - 1)
+
+            def kernel_for_pair(i_pair):
+                return liquid_liquid(
+                    attr0[idx[i_pair]],
+                    attr0[idx[i_pair + 1]],
+                    attr1[idx[i_pair]],
+                    attr1[idx[i_pair + 1]],
+                    attr2[idx[i_pair]],
+                    attr2[idx[i_pair + 1]],
+                )
+
+            pair_kernel = jax.vmap(kernel_for_pair)(i)
+            contributions = jnp.where(
+                is_first_in_pair[i],
+                pair_kernel,
+                jnp.zeros_like(pair_kernel),
+            )
+            return (
+                jnp.zeros_like(output).at[i // 2].add(contributions)
+            )  # TODO #1913: should be doable without multiplying by zero and adding...
+
+        return jax.jit(body)
+
+    def collision_kernel(
+        self, *, signed_water_mass, output, is_first_in_pair, attr0, attr1, attr2
+    ):
+        result = self._collision_kernel(
+            attr0.idx.data,
+            is_first_in_pair.indicator.data,
+            attr0.data,
+            attr1.data,
+            attr2.data,
+            output.data,
+        )
+        output.fill(result.block_until_ready())
