@@ -83,7 +83,7 @@ nonunit-tests = [
 CI_version_pins = [
   "PyPartMC==2.2.0",
   "numba==0.60.0",
-  "numpy==2.0.2",
+  "numpy==2.2.6",
   "scipy==1.15.3",
   "ThrustRTC==0.3.20",
   "CURandRTC==0.1.7",
