@@ -3,9 +3,10 @@ from matplotlib import pyplot
 import numpy as np
 import pytest
 
-from PySDM import Particulator
+from PySDM import Formulae, Particulator
 from PySDM.backends import CPU
 from PySDM.dynamics.collisions.breakup_efficiencies import ConstEb
+from PySDM.dynamics.collisions.breakup_fragmentations import AlwaysN
 from PySDM.dynamics.collisions.coalescence_efficiencies import (
     Berry1967,
     ConstEc,
@@ -13,10 +14,11 @@ from PySDM.dynamics.collisions.coalescence_efficiencies import (
     SpecifiedEff,
     Straub2010Ec,
 )
-from PySDM.dynamics.collisions.collision_kernels import Geometric
-from PySDM.dynamics import Coalescence
+from PySDM.dynamics.collisions.collision_kernels import ConstantK, Geometric
+from PySDM.dynamics import Coalescence, Collision
 from PySDM.environments import Box
 from PySDM.physics import si
+from PySDM.products import CoalescenceRatePerGridbox
 
 
 class TestEfficiencies:
@@ -132,3 +134,94 @@ class TestEfficiencies:
         # assert
         assert np.nanmax(res) <= 1
         assert np.nanmin(res) >= 0
+
+    @staticmethod
+    @pytest.mark.parametrize("Ec", (0.0, 0.25, 0.5, 1.0))
+    def test_coalescence_efficiency_used_without_breakup(Ec, backend_class=CPU):
+        """with breakup disabled, a fraction Ec of colliding pairs should coalesce"""
+        # arrange
+        n_sd = 2000
+        multiplicity = 5000
+        particulator = Particulator(
+            n_sd=n_sd,
+            environment=Box(dv=1 * si.m**3, dt=1 * si.s, backend=backend_class()),
+            attributes={
+                "volume": np.full(n_sd, 100 * si.um**3),
+                "multiplicity": np.full(n_sd, multiplicity),
+            },
+            dynamics=(
+                Coalescence(
+                    # probability of collision for each candidate pair just below 1
+                    collision_kernel=ConstantK(a=1e-1 * si.cm**3 / si.s),
+                    coalescence_efficiency=ConstEc(Ec=Ec),
+                ),
+            ),
+        )
+
+        # act
+        particulator.advance(1)
+
+        # assert
+        n_pairs = n_sd // 2
+        n_coalesced_pairs = (
+            n_sd * multiplicity
+            - particulator.attributes["multiplicity"].to_ndarray().sum()
+        ) / multiplicity
+        np.testing.assert_allclose(n_coalesced_pairs / n_pairs, Ec, atol=0.05)
+
+    @staticmethod
+    @pytest.mark.parametrize(
+        "kernel_efficiency, Ec", ((1.0, 1.0), (0.5, 1.0), (1.0, 0.5), (0.5, 0.5))
+    )
+    @pytest.mark.parametrize("enable_breakup", (False, True))
+    def test_kernel_and_coalescence_efficiencies_combine_multiplicatively(
+        kernel_efficiency, Ec, enable_breakup, backend_class=CPU
+    ):
+        """kernel collection_efficiency acts as the collision efficiency and Ec is
+        applied on top of it, with or without breakup (Eb=0 here)"""
+        # arrange
+        n_sd = 2**16
+        radius = np.where(np.arange(n_sd) % 2, 10 * si.um, 400 * si.um)
+        kernel = Geometric(collection_efficiency=kernel_efficiency)
+        if enable_breakup:
+            dynamic = Collision(
+                collision_kernel=kernel,
+                coalescence_efficiency=ConstEc(Ec=Ec),
+                breakup_efficiency=ConstEb(Eb=0),
+                fragmentation_function=AlwaysN(n=1),
+                adaptive=False,
+            )
+        else:
+            dynamic = Coalescence(
+                collision_kernel=kernel,
+                coalescence_efficiency=ConstEc(Ec=Ec),
+                adaptive=False,
+            )
+
+        def coalescence_rate(dyn):
+            particulator = Particulator(
+                n_sd=n_sd,
+                environment=Box(
+                    dv=n_sd * 2.5 * si.m**3,
+                    dt=1 * si.s,
+                    backend=backend_class(formulae=Formulae(seed=44)),
+                ),
+                dynamics=(dyn,),
+                attributes={
+                    "volume": 4 / 3 * np.pi * radius**3,
+                    "multiplicity": np.full(n_sd, 10**6),
+                },
+                products=(CoalescenceRatePerGridbox(name="cor"),),
+            )
+            particulator.environment["rhod"] = 1
+            particulator.advance(1)
+            return particulator.products["cor"].get()[0]
+
+        # act
+        reference = coalescence_rate(
+            Coalescence(collision_kernel=Geometric(), adaptive=False)
+        )
+        actual = coalescence_rate(dynamic)
+
+        # assert
+        np.testing.assert_allclose(actual / reference, kernel_efficiency * Ec, rtol=0.1)
