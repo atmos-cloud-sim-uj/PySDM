@@ -20,7 +20,7 @@ jobs:
     runs-on: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@v4.1.6
-      - uses: actions/setup-python@v7.1.0
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
       - run: python -m pip install $PIP_INSTALL_ARGS -e .[CI_version_pins]
@@ -68,7 +68,7 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4.1.6
-      - uses: actions/setup-python@v7.1.0
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
       - run: pip install -e .[CI_version_pins]
@@ -94,7 +94,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4.1.6
-      - uses: actions/setup-python@v7.1.0
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -104,11 +104,11 @@ jobs:
       - run: pip install pytest-codeblocks pytest
       - run: python -c "import pytest_codeblocks; code=pytest_codeblocks.extract_from_file('docs/markdown/pysdm_landing.md'); f=open('docs_code.m', 'w'); f.writelines(block.code for block in code if block.syntax=='Matlab'); f.close()"
       - run: cat -n docs_code.m
-      - uses: matlab-actions/setup-matlab@v3.1.0
+      - uses: matlab-actions/setup-matlab@v3.2.0
         with:
           release: R2024b
           cache: true
-      - uses: matlab-actions/run-command@v3.3
+      - uses: matlab-actions/run-command@v3.4
         with:
           command: docs_code
       - id: thrustrtc
@@ -121,7 +121,7 @@ jobs:
       - if: steps.thrustrtc.outputs.enable == 'true'
         run: sed -i -e 's/CPU/GPU/g' docs_code.m
       - if: steps.thrustrtc.outputs.enable == 'true'
-        uses: matlab-actions/run-command@v3.3
+        uses: matlab-actions/run-command@v3.4
         with:
           command: docs_code
 
