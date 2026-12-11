@@ -145,6 +145,49 @@ class TestProducts:
         np.testing.assert_allclose(value2, count / n_steps / dt / dv / rhod)
 
     @staticmethod
+    def test_rate_product_repeated_get_preserves_value_until_notify(
+        backend_instance_with_jax,
+    ):
+        # arrange
+        n_steps = 4
+        dt = 10
+        dv = 5
+        rhod = 1.2
+        count = 120
+        size = 1
+
+        class SUT(RateProduct):
+            def __init__(self, unit="s^-1"):
+                super().__init__(unit=unit, name=None, counter="", dynamic=None)
+
+        backend = backend_instance_with_jax
+        sut = SUT()
+        sut.buffer = np.empty(size)
+        sut.particulator = namedtuple("_", ("dt", "mesh", "environment"))(
+            dt=dt,
+            mesh=namedtuple("Mesh", ("dv",))(dv=dv),
+            environment={"rhod": backend.Storage.from_ndarray(np.asarray([rhod]))},
+        )
+        sut.counter = backend.Storage.from_ndarray(np.full(size, count))
+        for _ in range(n_steps):
+            sut.notify()
+
+        # act: multiple exporters calling get() at the same output step
+        first_export = sut.get()
+        second_export = sut.get()
+
+        # subsequent step should reset accumulated count and average only new steps
+        sut.counter = backend.Storage.from_ndarray(np.full(size, count * 2))
+        sut.notify()
+        next_step_export = sut.get()
+
+        # assert
+        expected = count / n_steps / dt / dv / rhod
+        np.testing.assert_allclose(first_export, expected)
+        np.testing.assert_allclose(second_export, expected)
+        np.testing.assert_allclose(next_step_export, (count * 2) / 1 / dt / dv / rhod)
+
+    @staticmethod
     def test_register_can_be_called_twice_on_r_eff():
         # arrange
         sut = products.EffectiveRadius()
