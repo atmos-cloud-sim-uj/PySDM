@@ -96,7 +96,7 @@ Conda users may use ``pip`` as well, see the [Installing non-conda packages](htt
 
 For development purposes, we suggest cloning the repository and installing it in editable mode:
 ```
-git clone git@github.com:open-atmos/PySDM.git
+git clone https://github.com/open-atmos/PySDM.git
 pip install -e PySDM
 ```
 Development and test dependencies can be installed using the following optional dependency groups:
@@ -152,7 +152,7 @@ The examples have additional dependencies listed in [``PySDM_examples`` package 
 Running the example Jupyter notebooks requires the ``PySDM_examples`` package to be installed.
 The suggested install and launch steps are:
 ```
-git clone git@github.com:open-atmos/PySDM.git
+git clone https://github.com/open-atmos/PySDM.git
 pip install -e PySDM -e PySDM/examples
 jupyter-notebook PySDM/examples/PySDM_examples
 ```
