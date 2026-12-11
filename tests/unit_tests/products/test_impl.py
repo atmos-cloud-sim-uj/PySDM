@@ -183,6 +183,13 @@ class TestProducts:
 
         # assert
         expected = count / n_steps / dt / dv / rhod
+        assert not np.shares_memory(first_export, second_export)
+        assert not np.shares_memory(first_export, next_step_export)
+        assert not np.shares_memory(second_export, next_step_export)
+        assert not np.shares_memory(first_export, sut.counter_value)
+        assert not np.shares_memory(first_export, sut.buffer)
+        assert not np.shares_memory(second_export, sut.counter_value)
+        assert not np.shares_memory(second_export, sut.buffer)
         np.testing.assert_allclose(first_export, expected)
         np.testing.assert_allclose(second_export, expected)
         np.testing.assert_allclose(next_step_export, (count * 2) / 1 / dt / dv / rhod)
